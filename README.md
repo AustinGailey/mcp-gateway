@@ -2,6 +2,12 @@
 
 A secure gateway for [Model Context Protocol](https://modelcontextprotocol.io) servers.
 
+![Terminal output of the demo: an allowed tool call, a denied one, the request log and the usage ledger](docs/hero.png)
+
+*Output of `npm run demo` on a laptop, steps 1 to 8: the gateway, the development issuer and two sample upstreams in one process. Text captured from the run and rendered as an image; nothing typed in by hand.*
+
+## What it does
+
 Put it in front of one or more MCP servers and every tool call has to pass through it. The gateway:
 
 1. **Checks who is calling.** Callers log in with your identity provider (Okta or any other OpenID Connect issuer). The gateway validates the access token on every request.
@@ -262,6 +268,20 @@ Plain manifests with kustomize are in [`deploy/k8s`](deploy/k8s): `base` is the 
 
 [docs/threat-model.md](docs/threat-model.md) covers what the gateway defends against, how, and what it does not.
 
+## What is measured
+
+Every figure in this README says how it was produced.
+
+| Figure | How it was produced |
+| --- | --- |
+| **55 tests pass** | `npm test` in this repo on 2026-11-12 (macOS, Node 23.11). The tests cover policy decisions, token validation and end-to-end requests through real HTTP against the development issuer and the sample upstreams. No live identity provider is involved. |
+| **About 1,200 lines of TypeScript for the gateway** | `wc -l src/*.ts` gives 1,201 on 2026-11-12. That leaves out `src/dev/` (sample upstream, development issuer, demo) and the tests. |
+| **The rows in the picture above** (one allowed call, one denied call, the 401 and the 403) | One run of `npm run demo` on 2026-11-12. The log and ledger rows are what the gateway wrote during that run. |
+| **`latencyMs` in those rows** | Single samples from that one run, everything in one process over loopback. They are not a benchmark. |
+| **`costUsd` 0.00139, 35 input and 19 output tokens** | The sample `summarize` tool makes no model call. It reports token counts as characters divided by four, and the gateway prices them with the `pricing` section of `config/gateway.yaml`: 0.001 per call + 35 × 0.003/1k + 19 × 0.015/1k. |
+
+Not measured: throughput, latency under load, and behaviour against a live identity provider (see the note under [Using a real identity provider](#using-a-real-identity-provider)).
+
 ## Limits
 
 Stated plainly, so nobody has to find them the hard way:
@@ -291,6 +311,17 @@ test/            vitest: policy, auth, end-to-end through real HTTP
 deploy/k8s/      kustomize manifests
 docs/            threat model, Kubernetes walkthrough
 ```
+
+## Part of a set
+
+I build internal AI platforms. The other pieces:
+
+- [mcp-gateway](https://github.com/AustinGailey/mcp-gateway): single sign-on, role-based tool access and an audit log for MCP servers
+- [tokenwise](https://github.com/AustinGailey/tokenwise): LLM cost gateway with caching and a savings ledger
+- [runway](https://github.com/AustinGailey/runway): planner that runs coding agents under a token budget
+- [take-one-pipeline](https://github.com/AustinGailey/take-one-pipeline): multi-agent pipeline with independent QA gates
+- [lodestar](https://github.com/AustinGailey/lodestar): reliability layer for agent-built software
+- [claude-cost-engineering](https://github.com/AustinGailey/claude-cost-engineering): prompt caching as a team default
 
 ## License
 
