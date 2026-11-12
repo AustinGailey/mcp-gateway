@@ -1,0 +1,79 @@
+# Quick start: `docker compose up --build -d`, then `docker compose run --rm demo`.
+# Everything here is for local evaluation: the issuer is a development mock
+# and the upstream credentials are placeholders.
+name: mcp-gateway
+
+x-app: &app
+  build: .
+  image: mcp-gateway:dev
+  restart: unless-stopped
+
+services:
+  gateway:
+    <<: *app
+    ports: ["8080:8080"]
+    environment:
+      PUBLIC_URL: http://localhost:8080
+      # Clients know the issuer as localhost:4002 (that is the `iss` in its
+      # tokens); inside the compose network its keys are fetched by service name.
+      OIDC_ISSUER: http://localhost:4002
+      OIDC_JWKS_URI: http://issuer:4002/jwks
+      OIDC_AUDIENCE: mcp-gateway
+      UPSTREAM_OPS_URL: http://upstream-ops:4001/mcp
+      UPSTREAM_OPS_TOKEN: dev-ops-secret
+      UPSTREAM_FINANCE_URL: http://upstream-finance:4001/mcp
+      UPSTREAM_FINANCE_TOKEN: dev-finance-secret
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: mcp-gateway
+    volumes:
+      - gateway-data:/data
+      - ./config:/app/config:ro
+    depends_on:
+      issuer: { condition: service_healthy }
+      upstream-ops: { condition: service_healthy }
+      upstream-finance: { condition: service_healthy }
+
+  issuer:
+    <<: *app
+    command: ["node", "dist/dev/issuer.js"]
+    ports: ["4002:4002"]
+    environment:
+      PORT: "4002"
+      ISSUER_URL: http://localhost:4002
+      OIDC_AUDIENCE: mcp-gateway
+
+  upstream-ops:
+    <<: *app
+    command: ["node", "dist/dev/upstream.js"]
+    environment:
+      PORT: "4001"
+      UPSTREAM_PROFILE: ops
+      UPSTREAM_TOKEN: dev-ops-secret
+
+  upstream-finance:
+    <<: *app
+    command: ["node", "dist/dev/upstream.js"]
+    environment:
+      PORT: "4001"
+      UPSTREAM_PROFILE: finance
+      UPSTREAM_TOKEN: dev-finance-secret
+
+  # Trace viewer: http://localhost:16686
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    restart: unless-stopped
+    ports: ["16686:16686"]
+
+  demo:
+    <<: *app
+    restart: "no"
+    profiles: [demo]
+    command: ["node", "dist/dev/demo.js"]
+    environment:
+      GATEWAY_URL: http://gateway:8080
+      ISSUER_URL: http://issuer:4002
+    depends_on:
+      gateway: { condition: service_healthy }
+
+volumes:
+  gateway-data:

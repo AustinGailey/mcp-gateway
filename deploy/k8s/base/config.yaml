@@ -1,0 +1,48 @@
+# Upstreams, access policy and prices. Same format as config/gateway.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-config
+data:
+  gateway.yaml: |
+    upstreams:
+      ops:
+        url: ${UPSTREAM_OPS_URL}
+        headers:
+          Authorization: Bearer ${UPSTREAM_OPS_TOKEN}
+      finance:
+        url: ${UPSTREAM_FINANCE_URL}
+        headers:
+          Authorization: Bearer ${UPSTREAM_FINANCE_TOKEN}
+
+    roles:
+      - name: engineer
+        groups: [engineering]
+        allow:
+          - server: ops
+            tools: ["*"]
+        deny:
+          - server: ops
+            tools: [delete_record]
+      - name: finance-analyst
+        groups: [finance]
+        allow:
+          - server: finance
+            tools: [list_invoices, get_invoice]
+          - server: ops
+            tools: [summarize]
+      - name: platform-admin
+        groups: [platform-admins]
+        reports: true
+        allow:
+          - server: "*"
+            tools: ["*"]
+
+    pricing:
+      tools:
+        ops__summarize:
+          perCallUsd: 0.001
+          inputPer1kTokensUsd: 0.003
+          outputPer1kTokensUsd: 0.015
+        finance__*:
+          perCallUsd: 0.0005

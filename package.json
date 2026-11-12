@@ -1,0 +1,36 @@
+{
+  "name": "mcp-gateway",
+  "version": "0.1.0",
+  "description": "A secure gateway for Model Context Protocol servers: OIDC login, role-based access by department, request logging, usage and cost reporting, OpenTelemetry traces.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "node dist/main.js",
+    "dev:gateway": "tsx src/main.ts",
+    "dev:upstream": "tsx src/dev/upstream.ts",
+    "dev:issuer": "tsx src/dev/issuer.ts",
+    "demo": "tsx src/dev/demo.ts --local",
+    "token": "tsx src/dev/token.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@opentelemetry/api": "^1.9.1",
+    "@opentelemetry/exporter-trace-otlp-http": "0.223.2",
+    "@opentelemetry/resources": "2.12.1",
+    "@opentelemetry/sdk-trace-node": "2.12.1",
+    "jose": "^6.2.17",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^3.2.7"
+  }
+}

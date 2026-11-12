@@ -1,0 +1,31 @@
+# Runs the demo inside the cluster: one allowed call, one denied call, then
+# the log and ledger rows.   kubectl apply -f deploy/k8s/dev/demo-job.yaml
+#                            kubectl -n mcp-gateway logs -f job/demo
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: demo
+  namespace: mcp-gateway
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: demo
+          image: mcp-gateway:dev
+          imagePullPolicy: IfNotPresent
+          command: ["node", "dist/dev/demo.js"]
+          env:
+            - { name: GATEWAY_URL, value: http://gateway:8080 }
+            - { name: ISSUER_URL, value: http://issuer:4002 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

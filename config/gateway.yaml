@@ -1,0 +1,58 @@
+# Gateway configuration: upstream MCP servers, access policy, and prices.
+# ${VAR} and ${VAR:-fallback} are filled from the environment.
+
+upstreams:
+  # Tools are exposed to clients as <upstream>__<tool>, e.g. ops__echo.
+  ops:
+    url: ${UPSTREAM_OPS_URL:-http://localhost:4001/mcp}
+    headers:
+      # The gateway's own credential. Callers never see it, and the upstream
+      # refuses anyone who does not have it, so nobody can go around the gateway.
+      Authorization: Bearer ${UPSTREAM_OPS_TOKEN:-dev-ops-secret}
+  finance:
+    url: ${UPSTREAM_FINANCE_URL:-http://localhost:4003/mcp}
+    headers:
+      Authorization: Bearer ${UPSTREAM_FINANCE_TOKEN:-dev-finance-secret}
+
+# Access is default-deny. A caller holds every role whose `groups` contains one
+# of the groups in their token. A call goes through when some held role allows
+# it and no held role denies it.
+roles:
+  - name: engineer
+    groups: [engineering]
+    allow:
+      - server: ops
+        tools: ["*"]
+    deny:
+      - server: ops
+        tools: [delete_record]
+
+  - name: finance-analyst
+    groups: [finance]
+    allow:
+      - server: finance
+        tools: [list_invoices, get_invoice]
+      - server: ops
+        tools: [summarize]
+
+  - name: platform-admin
+    groups: [platform-admins]
+    reports: true
+    allow:
+      - server: "*"
+        tools: ["*"]
+
+# What a call costs, for the usage ledger. A tool can report token usage in its
+# result (`_meta["dev.mcp-gateway/usage"]`); otherwise only perCallUsd applies.
+pricing:
+  default:
+    perCallUsd: 0
+  tools:
+    ops__summarize:
+      perCallUsd: 0.001
+      inputPer1kTokensUsd: 0.003
+      outputPer1kTokensUsd: 0.015
+    finance__*:
+      perCallUsd: 0.0005
+
+toolCacheTtlSeconds: 30

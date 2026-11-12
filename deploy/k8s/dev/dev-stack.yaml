@@ -1,0 +1,150 @@
+# Development-only pieces: placeholder credentials, a mock issuer that lets
+# anyone log in as any listed user, and sample upstream servers.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-env
+data:
+  PUBLIC_URL: http://localhost:8080
+  # Clients reach the issuer through a port-forward on localhost:4002, so that
+  # is the `iss` in its tokens; the gateway fetches its keys in-cluster.
+  OIDC_ISSUER: http://localhost:4002
+  OIDC_JWKS_URI: http://issuer:4002/jwks
+  OIDC_AUDIENCE: mcp-gateway
+  UPSTREAM_OPS_URL: http://upstream-ops:4001/mcp
+  UPSTREAM_FINANCE_URL: http://upstream-finance:4001/mcp
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gateway-upstream-credentials
+stringData:
+  UPSTREAM_OPS_TOKEN: dev-ops-secret
+  UPSTREAM_FINANCE_TOKEN: dev-finance-secret
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: issuer
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: issuer }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: issuer }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: issuer
+          image: mcp-gateway:dev
+          imagePullPolicy: IfNotPresent
+          command: ["node", "dist/dev/issuer.js"]
+          env:
+            - { name: PORT, value: "4002" }
+            - { name: ISSUER_URL, value: http://localhost:4002 }
+            - { name: OIDC_AUDIENCE, value: mcp-gateway }
+          ports: [{ containerPort: 4002 }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: 4002 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: issuer
+spec:
+  selector: { app.kubernetes.io/name: issuer }
+  ports: [{ port: 4002, targetPort: 4002 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: upstream-ops
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: upstream-ops }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: upstream-ops, mcp-gateway/role: upstream }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: upstream
+          image: mcp-gateway:dev
+          imagePullPolicy: IfNotPresent
+          command: ["node", "dist/dev/upstream.js"]
+          env:
+            - { name: PORT, value: "4001" }
+            - { name: UPSTREAM_PROFILE, value: ops }
+            - name: UPSTREAM_TOKEN
+              valueFrom:
+                secretKeyRef: { name: gateway-upstream-credentials, key: UPSTREAM_OPS_TOKEN }
+          ports: [{ containerPort: 4001 }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: 4001 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: upstream-ops
+spec:
+  selector: { app.kubernetes.io/name: upstream-ops }
+  ports: [{ port: 4001, targetPort: 4001 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: upstream-finance
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: upstream-finance }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: upstream-finance, mcp-gateway/role: upstream }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: upstream
+          image: mcp-gateway:dev
+          imagePullPolicy: IfNotPresent
+          command: ["node", "dist/dev/upstream.js"]
+          env:
+            - { name: PORT, value: "4001" }
+            - { name: UPSTREAM_PROFILE, value: finance }
+            - name: UPSTREAM_TOKEN
+              valueFrom:
+                secretKeyRef: { name: gateway-upstream-credentials, key: UPSTREAM_FINANCE_TOKEN }
+          ports: [{ containerPort: 4001 }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: 4001 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: upstream-finance
+spec:
+  selector: { app.kubernetes.io/name: upstream-finance }
+  ports: [{ port: 4001, targetPort: 4001 }]

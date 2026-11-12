@@ -1,0 +1,9 @@
+# Local evaluation overlay (kind): the gateway plus the development issuer and
+# two sample upstreams. Not for production: see dev-stack.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mcp-gateway
+resources:
+  - ../base
+  - dev-stack.yaml
+  - network-policy.yaml

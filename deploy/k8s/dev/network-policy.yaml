@@ -1,0 +1,17 @@
+# Upstream MCP servers accept traffic from the gateway and from nothing else.
+# This is the network half of "nobody goes around the gateway"; the upstream
+# credential is the other half. Needs a CNI that enforces NetworkPolicy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: upstreams-from-gateway-only
+spec:
+  podSelector:
+    matchLabels: { mcp-gateway/role: upstream }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: gateway }
+      ports:
+        - { protocol: TCP, port: 4001 }

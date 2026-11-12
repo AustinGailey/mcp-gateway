@@ -1,0 +1,13 @@
+# Users of the local development issuer (src/dev/issuer.ts). Not for production.
+alice:
+  email: alice@example.com
+  department: Engineering
+  groups: [engineering]
+bob:
+  email: bob@example.com
+  department: Finance
+  groups: [finance]
+carol:
+  email: carol@example.com
+  department: Platform
+  groups: [platform-admins]
